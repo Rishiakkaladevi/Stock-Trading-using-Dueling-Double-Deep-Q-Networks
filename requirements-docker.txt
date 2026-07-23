@@ -1,0 +1,28 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# requirements-docker.txt
+#
+# Used by the Docker image (CPU-only PyTorch build).
+# Do NOT use this file locally if you have a CUDA GPU — use requirements.txt
+# and install torch separately with the CUDA index URL.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── PyTorch (CPU build) ───────────────────────────────────────────────────────
+torch>=2.2.0
+torchvision>=0.17.0
+
+# ── RL / Environment ──────────────────────────────────────────────────────────
+gymnasium==1.2.3
+pytorch-ignite>=0.5.1
+
+# ── Data / Numerics ───────────────────────────────────────────────────────────
+numpy>=1.24.0
+pandas>=1.5.0
+
+# ── Visualisation / Logging ───────────────────────────────────────────────────
+tensorboard>=2.10.0
+matplotlib>=3.5.0
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+cloudpickle>=2.0.0
+packaging>=21.0
+typing_extensions>=4.0.0

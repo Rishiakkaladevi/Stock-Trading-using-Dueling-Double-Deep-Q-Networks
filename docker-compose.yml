@@ -1,0 +1,94 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# docker-compose.yml
+#
+# Three services in one file:
+#
+#   1. inference  — run a trained model on stock CSV data (default)
+#   2. train      — train the Conv1D DQN model from scratch
+#   3. tensorboard — visualise training metrics live
+#
+# Quick-start
+# -----------
+# 1. Build the image once:
+#       docker compose build
+#
+# 2. Run inference with the best saved checkpoint:
+#       docker compose run --rm inference
+#
+# 3. Train a new model:
+#       docker compose run --rm train
+#
+# 4. Monitor training (open http://localhost:6006 in your browser):
+#       docker compose up tensorboard
+#
+# Override model / data paths via environment variables without rebuilding:
+#       MODEL_PATH=saves/conv-run20bars_vol_cuda/val_reward-0.539.data \
+#       DATA_FILE=data/YNDX_160101_161231.csv \
+#       docker compose run --rm inference
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Inference ──────────────────────────────────────────────────────────────
+  inference:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: stocktradingrl:latest
+    container_name: stockrl_inference
+    volumes:
+      - ./data:/app/data:ro          # read-only: CSV price files
+      - ./saves:/app/saves:ro        # read-only: trained model checkpoints
+      - ./outputs:/app/outputs       # read-write: trade logs + plots
+    environment:
+      - MODEL_PATH=${MODEL_PATH:-saves/conv-run20bars_vol_cuda/val_reward-0.539.data}
+      - DATA_FILE=${DATA_FILE:-data/YNDX_160101_161231.csv}
+      - BARS=${BARS:-20}
+      - EPSILON=${EPSILON:-0.0}
+      - COMMISSION=${COMMISSION:-0.1}
+    command: >
+      python inference.py
+        --model  ${MODEL_PATH:-saves/conv-run20bars_vol_cuda/val_reward-0.539.data}
+        --data   ${DATA_FILE:-data/YNDX_160101_161231.csv}
+        --bars   ${BARS:-20}
+        --volumes
+        --epsilon    ${EPSILON:-0.0}
+        --commission ${COMMISSION:-0.1}
+        --output outputs/trade_log.csv
+        --plot   outputs/reward_curve.png
+    restart: "no"
+
+  # ── Training ───────────────────────────────────────────────────────────────
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: stocktradingrl:latest
+    container_name: stockrl_train
+    volumes:
+      - ./data:/app/data:ro
+      - ./saves:/app/saves            # writable: save checkpoints here
+      - ./runs:/app/runs              # writable: TensorBoard logs
+    environment:
+      - RUN_NAME=${RUN_NAME:-docker-run}
+      - TRAIN_DATA=${TRAIN_DATA:-data/YNDX_160101_161231.csv}
+      - VAL_DATA=${VAL_DATA:-data/YNDX_150101_151231.csv}
+    command: >
+      python train_model_conv.py
+        --run  ${RUN_NAME:-docker-run}
+        --data ${TRAIN_DATA:-data/YNDX_160101_161231.csv}
+        --val  ${VAL_DATA:-data/YNDX_150101_151231.csv}
+    restart: "no"
+
+  # ── TensorBoard ────────────────────────────────────────────────────────────
+  tensorboard:
+    image: tensorflow/tensorflow:latest-jupyter
+    container_name: stockrl_tensorboard
+    volumes:
+      - ./runs:/runs:ro               # point at the same runs/ directory
+    command: tensorboard --logdir /runs --host 0.0.0.0 --port 6006
+    ports:
+      - "6006:6006"
+    restart: unless-stopped
